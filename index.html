@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电缆宽频阻抗测试与仿真系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Microsoft YaHei', sans-serif; }
+        body { background: #f5f7fa; color: #333; overflow: hidden; height: 100vh; }
+        
+        .app-container { display: flex; height: 100vh; padding: 10px; gap: 10px; }
+        
+        /* 侧边栏 */
+        .sidebar { width: 300px; background: linear-gradient(135deg, #1a2980, #26d0ce); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; color: white; }
+        .logo { display: flex; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid rgba(255,255,255,0.2); }
+        .logo h1 { font-size: 18px; font-weight: bold; }
+        .nav-list { flex-grow: 1; overflow-y: auto; }
+        .nav-item { padding: 10px 12px; margin-bottom: 6px; background: rgba(255,255,255,0.1); border-radius: 6px; cursor: pointer; transition: all 0.3s; border-left: 4px solid transparent; }
+        .nav-item:hover { background: rgba(255,255,255,0.2); transform: translateX(3px); }
+        .nav-item.active { background: rgba(255,255,255,0.25); border-left-color: #ffd700; font-weight: bold; }
+        .nav-title { font-size: 13px; margin-bottom: 2px; }
+        .nav-subtitle { font-size: 11px; opacity: 0.8; }
+        
+        /* 仿真控制 */
+        .simulation-controls { margin-top: 15px; padding-top: 15px; border-top: 2px solid rgba(255,255,255,0.2); }
+        .control-group { margin-bottom: 12px; }
+        .control-group h3 { font-size: 13px; margin-bottom: 8px; }
+        .slider-container { display: flex; align-items: center; margin-bottom: 8px; }
+        .slider-container label { width: 100px; font-size: 12px; }
+        .slider-container input[type="range"] { flex-grow: 1; height: 6px; background: rgba(255,255,255,0.2); }
+        .slider-value { width: 40px; text-align: right; font-size: 12px; color: #ffd700; }
+        .defect-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+        .defect-btn { padding: 6px 4px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); border-radius: 4px; font-size: 11px; cursor: pointer; color: white; }
+        .defect-btn:hover { background: rgba(255,255,255,0.2); }
+        .defect-btn.active { background: #ffd700; color: #1a2980; border-color: #ffd700; }
+        
+        /* 主内容区 */
+        .main-content { flex: 1; display: flex; flex-direction: column; background: white; border-radius: 8px; overflow: hidden; }
+        .content-header { padding: 15px 25px; background: linear-gradient(135deg, #2c3e50, #4ca1af); color: white; }
+        .content-header h2 { font-size: 20px; margin-bottom: 5px; }
+        .content-header p { font-size: 12px; opacity: 0.9; }
+        .content-body { flex: 1; padding: 15px 25px; overflow-y: auto; display: flex; flex-direction: column; }
+        .page-content { flex: 1; }
+        .page-title { font-size: 18px; color: #2c3e50; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #4ca1af; }
+        .page-text { font-size: 14px; line-height: 1.6; margin-bottom: 15px; color: #444; }
+        
+        /* 表格 */
+        .comparison-table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 12px; }
+        .comparison-table th, .comparison-table td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
+        .comparison-table th { background: #2c3e50; color: white; }
+        .comparison-table tr:nth-child(even) { background: #f8f9fa; }
+        
+        /* 图表 */
+        .chart-container { width: 100%; height: 250px; margin: 15px 0; border: 1px solid #e0e0e0; border-radius: 6px; padding: 8px; }
+        .chart-title { text-align: center; font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #2c3e50; }
+        
+        /* 公式框 */
+        .formula-box { background: #f8f9ff; border-left: 4px solid #2c3e50; padding: 12px; margin: 12px 0; border-radius: 0 6px 6px 0; }
+        .formula-title { font-weight: bold; color: #2c3e50; margin-bottom: 6px; font-size: 13px; }
+        .formula { text-align: center; font-size: 16px; font-weight: bold; margin: 10px 0; color: #1a2980; }
+        
+        /* 仿真面板 */
+        .simulation-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 15px 0; }
+        .cable-diagram { background: #f8f9fa; border-radius: 6px; padding: 12px; }
+        .cable-visual { width: 100%; height: 120px; position: relative; background: #f0f2f5; border-radius: 6px; overflow: hidden; }
+        .cable-line { position: absolute; top: 50%; left: 0; width: 100%; height: 6px; background: #aaa; transform: translateY(-50%); }
+        .cable-fault { position: absolute; width: 20px; height: 20px; border-radius: 50%; top: 50%; transform: translate(-50%, -50%); border: 3px solid white; }
+        .cable-fault.open { background: #ff4444; }
+        .cable-fault.short { background: #ffaa00; }
+        .cable-fault.moisture { background: #00aaff; }
+        .cable-fault.aging { background: #aa66ff; }
+        .cable-fault.deformation { background: #ff66aa; }
+        .cable-fault.void { background: #44dd88; }
+        .fault-label { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 11px; background: rgba(255,255,255,0.95); padding: 4px 8px; border-radius: 12px; font-weight: bold; }
+        
+        .defect-info { background: #f8f9fa; border-radius: 6px; padding: 12px; }
+        .parameter-display { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+        .param-item { background: white; padding: 10px; border-radius: 6px; border: 1px solid #e0e0e0; }
+        .param-label { font-size: 11px; color: #666; margin-bottom: 5px; }
+        .param-value { font-size: 16px; font-weight: bold; color: #2c3e50; }
+        
+        /* 导航按钮 */
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 15px; padding-top: 15px; border-top: 1px solid #e0e0e0; }
+        .nav-btn { padding: 8px 16px; background: linear-gradient(135deg, #2c3e50, #4ca1af); color: white; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; }
+        .nav-btn:hover { opacity: 0.9; }
+        .nav-btn:disabled { background: #ccc; cursor: not-allowed; }
+        
+        .footer { text-align: center; padding: 10px; font-size: 11px; color: #888; border-top: 1px solid #eee; margin-top: 10px; }
+        
+        /* 研讨框 */
+        .discussion-box { background: #e8f4f8; border-left: 4px solid #0066cc; padding: 12px; margin: 12px 0; border-radius: 0 6px 6px 0; font-size: 13px; }
+        
+        /* 首页表格样式 */
+        .home-table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 13px; }
+        .home-table th, .home-table td { border: 1px solid #ddd; padding: 12px; text-align: left; vertical-align: top; }
+        .home-table th { background: #2c3e50; color: white; width: 30%; }
+        .home-table tr:nth-child(even) { background: #f8f9fa; }
+        
+        /* 特性卡片 */
+        .feature-card { background: #f8f9fa; border-radius: 8px; padding: 12px; margin-bottom: 10px; border-left: 4px solid #4ca1af; }
+        .feature-header { display: flex; align-items: center; margin-bottom: 8px; }
+        .feature-icon { width: 30px; height: 30px; border-radius: 50%; background: #2c3e50; color: white; display: flex; align-items: center; justify-content: center; margin-right: 10px; font-weight: bold; }
+        .feature-title { font-weight: bold; color: #2c3e50; }
+        
+        /* 痛点卡片 */
+        .painpoint-card { background: #f8f9fa; border-radius: 8px; padding: 12px; margin-bottom: 10px; border-left: 4px solid #ff4444; }
+        .painpoint-header { display: flex; align-items: center; margin-bottom: 8px; }
+        .painpoint-number { width: 30px; height: 30px; border-radius: 50%; background: #ff4444; color: white; display: flex; align-items: center; justify-content: center; margin-right: 10px; font-weight: bold; }
+        .painpoint-title { font-weight: bold; color: #2c3e50; }
+        
+        @media (max-width: 1200px) {
+            .app-container { flex-direction: column; height: auto; }
+            .sidebar { width: 100%; }
+            .simulation-panel { grid-template-columns: 1fr; }
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="logo"><h1>电缆宽频阻抗测试与仿真系统</h1></div>
+            <div class="nav-list" id="navList"></div>
+            <div class="simulation-controls">
+                <div class="control-group">
+                    <h3>电缆仿真参数</h3>
+                    <div class="slider-container">
+                        <label>电缆长度(m):</label>
+                        <input type="range" id="cableLength" min="100" max="1000" value="500" step="10">
+                        <span class="slider-value" id="lengthValue">500</span>
+                    </div>
+                    <div class="slider-container">
+                        <label>缺陷位置(m):</label>
+                        <input type="range" id="faultPosition" min="50" max="950" value="300" step="10">
+                        <span class="slider-value" id="positionValue">300</span>
+                    </div>
+                    <div class="slider-container">
+                        <label>缺陷程度:</label>
+                        <input type="range" id="faultSeverity" min="0" max="100" value="50" step="5">
+                        <span class="slider-value" id="severityValue">50%</span>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <h3>缺陷类型</h3>
+                    <div class="defect-buttons" id="defectButtons"></div>
+                </div>
+                <button id="runSimulation" class="nav-btn" style="width:100%; margin-top:10px; padding:10px;">运行仿真</button>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="content-header">
+                <h2 id="pageTitle">宽频阻抗测试技术</h2>
+                <p id="pageSubtitle">从原理到精准运维实践</p>
+            </div>
+            <div class="content-body">
+                <div class="page-content" id="pageContent"></div>
+                <div class="nav-buttons">
+                    <button id="prevBtn" class="nav-btn">上一页</button>
+                    <span id="pageIndicator" style="font-weight:bold; color:#2c3e50;">1 / 10</span>
+                    <button id="nextBtn" class="nav-btn">下一页</button>
+                </div>
+                <div class="footer">成都高斯电子技术有限公司 Portable LIRA 宽频阻抗测试系统 | 仿真演示系统 v6.0</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 页面数据 - 精简为10页
+        const pages = [
+            {
+                id: 1, 
+                title: "系统概览与背景", 
+                subtitle: "宽频阻抗谱技术：赋能电缆精准状态评估与故障智能定位",
+                content: `<div class="page-title">电缆宽频阻抗测试与仿真系统概览</div>
+                
+                <table class="home-table">
+                    <tr>
+                        <th>系统简介</th>
+                        <td>本系统基于LIRA宽频阻抗测试技术，通过频域阻抗谱分析方法，为电缆状态评估与故障定位提供全新的非破坏性测试解决方案。当前电缆状态评估与故障定位面临三大核心痛点，呼唤能兼顾"长距离扫描"与"高分辨率诊断"的新技术。</td>
+                    </tr>
+                    <tr>
+                        <th>系统名称</th>
+                        <td style="color:#2c3e50; font-weight:bold;">电缆宽频阻抗测试与仿真一体化系统</td>
+                    </tr>
+                    <tr>
+                        <th>技术平台</th>
+                        <td style="color:#4ca1af; font-weight:bold;">Portable LIRA 宽频阻抗测试系统</td>
+                    </tr>
+                </table>
+                
+                <div style="margin:20px 0;">
+                    <h3 style="color:#2c3e50; font-size:16px; margin-bottom:12px; border-bottom:2px solid #f0f0f0; padding-bottom:5px;">核心特性</h3>
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon">1</div>
+                            <div class="feature-title">非破坏性测试</div>
+                        </div>
+                        <div style="font-size:13px; color:#444;">极低测试电压(&lt;10Vpp)，对电缆绝对安全，实现真正的"无损伤体检"。</div>
+                    </div>
+                    
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon">2</div>
+                            <div class="feature-title">宽量程高分辨率</div>
+                        </div>
+                        <div style="font-size:13px; color:#444;">量程0.1m-1000km，定位精度0.8%，灵敏度0.01m，既看得远又看得清。</div>
+                    </div>
+                    
+                    <div class="feature-card">
+                        <div class="feature-header">
+                            <div class="feature-icon">3</div>
+                            <div class="feature-title">全电压等级兼容</div>
+                        </div>
+                        <div style="font-size:13px; color:#444;">一套系统覆盖0.4kV至500kV各电压等级电缆，适应性广泛。</div>
+                    </div>
+                </div>
+                
+                <div style="margin:20px 0;">
+                    <h3 style="color:#2c3e50; font-size:16px; margin-bottom:12px; border-bottom:2px solid #f0f0f0; padding-bottom:5px;">核心痛点分析</h3>
+                    <div class="painpoint-card">
+                        <div class="painpoint-header">
+                            <div class="painpoint-number">1</div>
+                            <div class="painpoint-title">痛点一：测不准-定位难题</div>
+                        </div>
+                        <div style="font-size:13px; color:#444;">传统TDR对高阻、间歇性、老化型故障响应迟钝，定位模糊，尤其对电缆中间接头、受潮等分布性缺陷的"起点"与"边界"难以界定。</div>
+                    </div>
+                    
+                    <div class="painpoint-card">
+                        <div class="painpoint-header">
+                            <div class="painpoint-number">2</div>
+                            <div class="painpoint-title">痛点二：看不透-状态评估难题</div>
+                        </div>
+                        <div style="font-size:13px; color:#444;">介质损耗、绝缘电阻等传统参数仅能反映整体绝缘水平，无法空间定位老化、受潮的具体区段，更无法量化其严重程度。</div>
+                    </div>
+                    
+                    <div class="painpoint-card">
+                        <div class="painpoint-header">
+                            <div class="painpoint-number">3</div>
+                            <div class="painpoint-title">痛点三：评不了-趋势预测难题</div>
+                        </div>
+                        <div style="font-size:13px; color:#444;">缺乏能够连续、自动跟踪电缆内部介质状态微观变化趋势的非破坏性手段，使寿命评估与失效预警停留在理论模型阶段。</div>
+                    </div>
+                </div>
+                
+                <div class="discussion-box">
+                    <strong>研讨性分析：</strong>这些痛点呼唤一种能兼顾"长距离扫描"与"高分辨率诊断"，并能将"点状故障"与"面状老化"统一于定量分析框架下的新技术。频域阻抗谱技术正是为解决这些挑战而生，其从"时域回波"到"频域图谱"的范式转变，为电缆状态评估带来了全新的可能性。
+                </div>`
+            },
+            {
+                id: 2, 
+                title: "技术对比", 
+                subtitle: "频域阻抗法 vs. 传统测试方法",
+                content: `<div class="page-title">技术演进：频域阻抗法 vs. 传统测试方法</div>
+                <div class="page-text">从"时域回波"到"频域图谱"的技术范式转变，宽频阻抗测试在多个维度上实现了质的飞跃。</div>
+                <table class="comparison-table">
+                    <thead><tr><th>对比维度</th><th>传统方法</th><th>频域阻抗法</th><th>优势</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>检测原理</strong></td><td>时域脉冲反射</td><td><strong>宽频带阻抗频谱分析</strong></td><td>多维频率空间分析</td></tr>
+                        <tr><td><strong>非破坏性</strong></td><td>高压有损伤风险</td><td><strong>极低测试电压(&lt;10Vpp)</strong></td><td>无损伤体检</td></tr>
+                        <tr><td><strong>量程与分辨率</strong></td><td>长距离则分辨率低</td><td><strong>0.1m-1000km，灵敏度0.01m</strong></td><td>既看得远又看得清</td></tr>
+                    </tbody>
+                </table>
+                <div class="chart-container"><div class="chart-title">电缆阻抗频谱图（正常 vs. 缺陷）</div><canvas id="impedanceSpectrumChart"></canvas></div>`
+            },
+            {
+                id: 3, 
+                title: "LIRA系统优势", 
+                subtitle: "与同类技术的差异化",
+                content: `<div class="page-title">LIRA宽频阻抗系统与同类技术的差异化优势</div>
+                <div class="page-text">LIRA系统在缺陷量化、介质特性解析等方面实现了功能升维。</div>
+                <table class="comparison-table">
+                    <thead><tr><th>功能维度</th><th>常规技术</th><th>LIRA 801CH 系统</th><th>价值</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>缺陷量化能力</strong></td><td>定位阻抗不连续点</td><td>评估<strong>老化程度</strong>与<strong>受潮体积比</strong></td><td>定量评估</td></tr>
+                        <tr><td><strong>介质特性解析</strong></td><td>关注反射点幅度与位置</td><td>解析<strong>局部等效介电常数</strong>变化</td><td>物理本质</td></tr>
+                        <tr><td><strong>动态过程追踪</strong></td><td>单次测量</td><td><strong>定时自动跟踪频域曲线</strong></td><td>趋势观测</td></tr>
+                    </tbody>
+                </table>
+                <div class="chart-container"><div class="chart-title">不同缺陷类型的阻抗角曲线</div><canvas id="impedancePhaseChart"></canvas></div>`
+            },
+            {
+                id: 4, 
+                title: "传输线理论", 
+                subtitle: "电缆模型与频域响应",
+                content: `<div class="page-title">传输线理论——基于分布参数模型的宽频阻抗测试原理</div>
+                <div class="page-text">电缆作为传输线，特性阻抗是频率的函数。任何不连续性或介质属性变化都会改变局部反射系数。</div>
+                
+                <div class="formula-box">
+                    <div class="formula-title">传输线RLGC模型</div>
+                    <div style="font-size:13px; margin-bottom:10px;">将电缆等效为由单位长度电阻(R)、电感(L)、电导(G)、电容(C)构成的均匀传输线：</div>
+                    <div class="formula">Z<sub>c</sub>(f) = √[(R + jωL)/(G + jωC)]</div>
+                    <div style="font-size:13px; margin-top:10px;">其中：ω = 2πf 为角频率，Z<sub>c</sub>(f) 为特性阻抗，是频率f的函数。</div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="formula-title">传输方程与反射系数</div>
+                    <div style="font-size:13px; margin-bottom:10px;">电缆沿线的电压和电流分布满足传输方程：</div>
+                    <div class="formula">∂V/∂x = - (R + jωL)I</div>
+                    <div class="formula">∂I/∂x = - (G + jωC)V</div>
+                    <div style="font-size:13px; margin-top:10px;">电缆沿线的任何不连续性（如开路、短路、阻抗突变点）或介质属性变化（如受潮、老化导致的G、C变化），都会改变该点的<strong>局部反射系数</strong> Γ(f, x)。</div>
+                </div>
+                
+                <div class="simulation-panel">
+                    <div class="cable-diagram">
+                        <h3>电缆模型仿真</h3>
+                        <div class="cable-visual"><div class="cable-line"></div></div>
+                    </div>
+                    <div class="defect-info">
+                        <h3>电缆参数</h3>
+                        <div class="parameter-display">
+                            <div class="param-item"><div class="param-label">电缆长度</div><div class="param-value" id="paramLength">500 m</div></div>
+                            <div class="param-item"><div class="param-label">波速</div><div class="param-value" id="paramVelocity">1.72e8 m/s</div></div>
+                            <div class="param-item"><div class="param-label">特性阻抗</div><div class="param-value" id="paramImpedance">50 Ω</div></div>
+                        </div>
+                        <h3 style="margin-top:12px;">缺陷仿真参数</h3>
+                        <div class="parameter-display">
+                            <div class="param-item"><div class="param-label">缺陷类型</div><div class="param-value" id="paramDefectType">开路</div></div>
+                            <div class="param-item"><div class="param-label">缺陷位置</div><div class="param-value" id="paramDefectPos">300 m</div></div>
+                            <div class="param-item"><div class="param-label">缺陷程度</div><div class="param-value" id="paramDefectSeverity">50%</div></div>
+                        </div>
+                    </div>
+                </div>`
+            },
+            {
+                id: 5, 
+                title: "缺陷识别", 
+                subtitle: "冲击响应与阶跃响应分析",
+                content: `<div class="page-title">缺陷类型识别——从冲击响应到缺陷类型识别</div>
+                <div class="page-text">通过分析冲击响应和阶跃响应的特征，可以识别不同类型的电缆缺陷。</div>
+                
+                <div class="formula-box">
+                    <div class="formula-title">冲击响应与缺陷定位</div>
+                    <div style="font-size:13px; margin-bottom:10px;">冲击响应h(t)是系统对单位冲激函数δ(t)的响应：</div>
+                    <div class="formula">h(t) = F<sup>-1</sup>{S<sub>11</sub>(f)} = ρ(t)</div>
+                    <div style="font-size:13px; margin-top:10px;">其中F<sup>-1</sup>表示逆傅里叶变换。冲击响应中，<strong>开路故障</strong>表现为正极性脉冲，<strong>短路故障</strong>表现为负极性脉冲。</div>
+                </div>
+                
+                <div class="chart-container"><div class="chart-title">典型缺陷的冲击响应与阶跃响应</div><canvas id="impulseStepChart"></canvas></div>
+                
+                <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:12px;">
+                    <div>
+                        <h3 style="font-size:14px; color:#2c3e50; margin-bottom:8px;">典型缺陷"指纹"图谱</h3>
+                        <ul style="margin-top:8px; padding-left:15px; font-size:12px;">
+                            <li style="margin-bottom:6px;"><strong>开路/短路</strong>：正/负阶跃。</li>
+                            <li style="margin-bottom:6px;"><strong>局部受潮/水树</strong>：弥散、宽频反射。</li>
+                            <li style="margin-bottom:6px;"><strong>均匀老化</strong>：阻抗频谱整体畸变。</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 style="font-size:14px; color:#2c3e50; margin-bottom:8px;">缺陷类型仿真</h3>
+                        <div id="defectSimulationInfo" style="background:#f8f9fa; padding:10px; border-radius:6px; margin-top:8px; font-size:12px;">
+                            <p><strong>当前仿真缺陷：</strong><span id="currentDefectType">开路故障</span></p>
+                            <p><strong>特征描述：</strong><span id="defectDescription">表现为正极性反射脉冲。</span></p>
+                        </div>
+                    </div>
+                </div>`
+            },
+            {
+                id: 6, 
+                title: "体积比评估", 
+                subtitle: "局部状态参量提取算法",
+                content: `<div class="page-title">局部受潮/老化体积比的量化评估算法</div>
+                <div class="page-text">通过群反射延时技术和相位谱分析，提取局部介电常数变化和受潮体积比。</div>
+                
+                <div class="formula-box">
+                    <div class="formula-title">群反射延时定义</div>
+                    <div style="font-size:13px; margin-bottom:10px;">信号的<strong>群延时</strong> τ<sub>g</sub> 定义为相位对频率的负导数：</div>
+                    <div class="formula">τ<sub>g</sub>(f) = - dφ(f)/dω</div>
+                    <div style="font-size:13px; margin-top:10px;">其中：φ(f) 是反射系数的相位，ω = 2πf 是角频率。</div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="formula-title">介电常数与传播速度关系</div>
+                    <div style="font-size:13px; margin-bottom:10px;">信号在电缆中的传播速度v与局部等效介电常数ε的关系为：</div>
+                    <div class="formula">v = c/√εμ<sub>r</sub></div>
+                    <div style="font-size:13px; margin-top:10px;">其中：c为光速，μ<sub>r</sub>为相对磁导率（对于电缆通常≈1）。</div>
+                </div>
+                
+                <div class="chart-container"><div class="chart-title">基于位置的体积受潮比分布图</div><canvas id="moistureDistributionChart"></canvas></div>`
+            },
+            {
+                id: 7, 
+                title: "反演算法", 
+                subtitle: "介电常数与体积比计算",
+                content: `<div class="page-title">反演算法——介电常数变化与体积比计算</div>
+                <div class="page-text">基于群反射延时数据和电缆参数，通过反演算法计算局部介电常数变化和受潮体积比。</div>
+                
+                <div class="formula-box">
+                    <div class="formula-title">群延时异常与介电常数变化关系</div>
+                    <div style="font-size:13px; margin-bottom:10px;">对于长度为L<sub>w</sub>的受潮区域，群延时异常Δτ<sub>g</sub>与介电常数变化Δε的关系为：</div>
+                    <div class="formula">Δτ<sub>g</sub> = L<sub>w</sub>/c · (√ε<sub>defect</sub> - √ε<sub>normal</sub>)</div>
+                </div>
+                
+                <div class="formula-box">
+                    <div class="formula-title">体积比估算公式</div>
+                    <div style="font-size:13px; margin-bottom:10px;">受潮体积比V<sub>ratio</sub>可通过介电常数混合模型估算：</div>
+                    <div class="formula">V<sub>ratio</sub> = (ε<sub>eff</sub> - ε<sub>normal</sub>)/(ε<sub>water</sub> - ε<sub>normal</sub>)</div>
+                    <div style="font-size:13px; margin-top:10px;">其中：ε<sub>water</sub> ≈ 80（水的介电常数），ε<sub>eff</sub>为测量得到的有效介电常数。</div>
+                </div>
+                
+                <div class="simulation-panel">
+                    <div class="cable-diagram">
+                        <h3>受潮体积比仿真</h3>
+                        <div style="text-align:center; margin-top:12px;">
+                            <div style="width:100%; height:100px; background:#e8f4f8; border-radius:6px; position:relative; overflow:hidden;">
+                                <div id="moistureArea" style="position:absolute; left:30%; width:40%; height:100%; background:linear-gradient(to right, #e8f4f8, #b3e0f2, #e8f4f8);"></div>
+                                <div style="position:absolute; top:50%; left:0; width:100%; height:2px; background:#0066cc;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="defect-info">
+                        <h3>反演计算结果</h3>
+                        <div class="parameter-display">
+                            <div class="param-item"><div class="param-label">正常介电常数ε<sub>n</sub></div><div class="param-value" id="paramEpsilonNormal">2.3</div></div>
+                            <div class="param-item"><div class="param-label">受潮介电常数ε<sub>d</sub></div><div class="param-value" id="paramEpsilonDefect">3.2</div></div>
+                            <div class="param-item"><div class="param-label">介电常数变化Δε</div><div class="param-value" id="paramDeltaEpsilon">0.9</div></div>
+                            <div class="param-item"><div class="param-label">受潮长度L<sub>w</sub></div><div class="param-value" id="paramMoistureLength">200 m</div></div>
+                        </div>
+                        
+                        <div style="margin-top:12px; padding:12px; background:#f0f7ff; border-radius:6px;">
+                            <h4 style="color:#0066cc; margin-bottom:8px; font-size:13px;">体积比评估结果</h4>
+                            <div style="display:flex; align-items:center; margin-bottom:8px;">
+                                <div style="flex-grow:1; height:16px; background:#e0e0e0; border-radius:8px; overflow:hidden;">
+                                    <div id="moistureRatioBar" style="height:100%; width:25%; background:#0066cc; border-radius:8px;"></div>
+                                </div>
+                                <div style="margin-left:8px; font-size:18px; font-weight:bold; color:#2c3e50;" id="moistureRatioText">25%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`
+            },
+            {
+                id: 8, 
+                title: "技术指标与应用", 
+                subtitle: "系统性能与典型场景",
+                content: `<div class="page-title">关键技术指标与典型应用场景</div>
+                <div class="page-text">LIRA系统的技术指标定义了其性能边界，支撑了在各种电缆测试场景中的应用。</div>
+                
+                <table class="home-table">
+                    <tr>
+                        <th>工作频带</th>
+                        <td><strong>50kHz – 1.5GHz</strong><br><span style="font-size:12px; color:#666;">低频端决定最大测试距离，高频端决定空间分辨率。</span></td>
+                    </tr>
+                    <tr>
+                        <th>量程范围</th>
+                        <td><strong>0.1m – 1000km</strong><br><span style="font-size:12px; color:#666;">跨越9个数量级的测试范围，从开关柜内短连接到长输电缆。</span></td>
+                    </tr>
+                    <tr>
+                        <th>定位精度</th>
+                        <td><strong>0.8%</strong><br><span style="font-size:12px; color:#666;">高精度定位，结合0.01m灵敏度，既能宏观定位又能微观审视。</span></td>
+                    </tr>
+                    <tr>
+                        <th>应用场景</th>
+                        <td>
+                            <ul style="margin-left:15px; font-size:12px;">
+                                <li style="margin-bottom:5px;">电缆故障精确定位</li>
+                                <li style="margin-bottom:5px;">中间接头状态评估</li>
+                                <li>电缆老化与修复跟踪</li>
+                            </ul>
+                        </td>
+                    </tr>
+                </table>
+                
+                <div class="discussion-box">
+                    <strong>应用研讨：</strong>LIRA系统的宽频带、大动态范围和高精度特性，使其不仅适用于故障后的应急定位，更能支撑电缆全生命周期管理。在预防性维护中，可通过定期测试建立电缆"健康档案"；在状态评估中，可量化缺陷严重程度，为维修决策提供数据支持。
+                </div>`
+            },
+            {
+                id: 9, 
+                title: "现场实施", 
+                subtitle: "测试流程与注意事项",
+                content: `<div class="page-title">现场实施流程与注意事项</div>
+                <div class="page-text">规范化的现场测试流程是确保测试结果准确可靠的关键。</div>
+                
+                <table class="home-table">
+                    <tr>
+                        <th>步骤一：前期调研</th>
+                        <td>收集电缆参数（类型、电压等级、长度、历史故障）。了解电缆的基本情况是正确设置测试参数的基础。</td>
+                    </tr>
+                    <tr>
+                        <th>步骤二：现场勘察</th>
+                        <td>确认电缆两端接线情况，识别并尽可能隔离并联设备（如避雷器、变压器），确保测试信号主要在被测电缆中传播。</td>
+                    </tr>
+                    <tr>
+                        <th>步骤三：参数设置</th>
+                        <td>设置长度/波速、扫频策略等关键参数。对于长电缆，可适当降低扫频点数以提高测试速度；对于精细诊断，可增加扫频点数以提高分辨率。</td>
+                    </tr>
+                    <tr>
+                        <th>步骤四：数据采集</th>
+                        <td>进行基线测试获取"健康频谱"作为对比基准。检查反射波形清晰度，验证测试结果与电缆已知特征的符合性。</td>
+                    </tr>
+                </table>
+                
+                <div class="discussion-box">
+                    <strong>实施研讨：</strong>现场测试的成功不仅依赖于设备性能，更取决于测试人员的专业素养和经验积累。面对复杂的现场环境，测试人员需要具备"诊断思维"，能够根据测试结果判断异常的性质和工程意义。例如，一个微小的反射峰可能是电缆固有特性，也可能是早期缺陷的征兆，这需要结合电缆历史数据、运行环境和测试参数综合判断。
+                </div>`
+            },
+            {
+                id: 10, 
+                title: "总结与展望", 
+                subtitle: "从故障后应急到状态性预知",
+                content: `<div class="page-title">总结与展望</div>
+                <div class="page-text">LIRA宽频阻抗测试系统，通过从时域到频域、从定位到评估、从单次到趋势的<strong>三重跨越</strong>，为电缆资产提供了<strong>透明化、量化、可预测</strong>的状态管理工具。</div>
+                
+                <table class="home-table">
+                    <tr>
+                        <th>从时域到频域</th>
+                        <td>实现从"点反射"到"谱诊断"的范式转变，将电缆空间分布特性编码到频率响应中，信息量呈指数增长。</td>
+                    </tr>
+                    <tr>
+                        <th>从定位到评估</th>
+                        <td>实现从故障距离到状态参数的定量评估，通过群反射延时和介电常数反演算法，量化缺陷严重程度。</td>
+                    </tr>
+                    <tr>
+                        <th>从单次到趋势</th>
+                        <td>实现从单点测试到连续趋势跟踪的转变，支持电缆全生命周期管理和预测性维护。</td>
+                    </tr>
+                </table>
+                
+                <div class="discussion-box">
+                    <strong>技术展望：</strong>LIRA系统不仅是传统定位仪的升级，更是开启电缆"CT扫描"式精细诊断的新范式。随着人工智能技术的发展，未来可将大量测试数据与机器学习算法结合，建立更精准的缺陷识别和寿命预测模型。同时，微型化传感器和物联网技术的融合，有望实现关键电缆接头的长期在线监测，真正实现从"故障后应急"到"状态性预知"的运维模式变革。
+                </div>
+                
+                <div style="text-align:center; margin-top:20px;">
+                    <div style="font-size:18px; font-weight:bold; color:#2c3e50;">谢谢！</div>
+                    <div style="font-size:12px; color:#666; margin-top:5px;">Q&A</div>
+                </div>`
+            }
+        ];
+
+        // 缺陷类型数据
+        const defectTypes = [
+            { id: 'open', name: '开路', color: '#ff4444', description: '表现为正极性反射脉冲。', location: '电缆终端、断点处' },
+            { id: 'short', name: '短路', color: '#ffaa00', description: '表现为负极性反射脉冲。', location: '电缆短路点' },
+            { id: 'moisture', name: '受潮', color: '#00aaff', description: '表现为弥散、宽频的反射特征。', location: '电缆接头、破损处' },
+            { id: 'aging', name: '老化', color: '#aa66ff', description: '表现为阻抗频谱整体畸变。', location: '电缆长期运行段' },
+            { id: 'deformation', name: '形变', color: '#ff66aa', description: '表现为局部阻抗波动。', location: '电缆受挤压处' },
+            { id: 'void', name: '孔洞', color: '#44dd88', description: '表现为局部反射峰。', location: '电缆制造缺陷处' }
+        ];
+
+        // 全局变量
+        let currentPage = 0;
+        let charts = {};
+        let currentDefectType = 'open';
+        let cableLength = 500;
+        let faultPosition = 300;
+        let faultSeverity = 50;
+
+        // 初始化函数
+        function init() {
+            initNavigation();
+            initSimulationControls();
+            loadPage(0);
+            document.getElementById('prevBtn').addEventListener('click', () => changePage(-1));
+            document.getElementById('nextBtn').addEventListener('click', () => changePage(1));
+            document.getElementById('runSimulation').addEventListener('click', runSimulation);
+            initCharts();
+            updateSimulation();
+        }
+
+        // 初始化导航
+        function initNavigation() {
+            const navList = document.getElementById('navList');
+            navList.innerHTML = '';
+            pages.forEach((page, index) => {
+                const navItem = document.createElement('div');
+                navItem.className = `nav-item ${index === 0 ? 'active' : ''}`;
+                navItem.innerHTML = `<div class="nav-title">${page.title}</div><div class="nav-subtitle">${page.subtitle}</div>`;
+                navItem.addEventListener('click', () => loadPage(index));
+                navList.appendChild(navItem);
+            });
+        }
+
+        // 初始化仿真控制
+        function initSimulationControls() {
+            document.getElementById('cableLength').addEventListener('input', function() {
+                cableLength = parseInt(this.value);
+                document.getElementById('lengthValue').textContent = cableLength;
+                updateSimulation();
+            });
+            document.getElementById('faultPosition').addEventListener('input', function() {
+                faultPosition = parseInt(this.value);
+                document.getElementById('positionValue').textContent = faultPosition;
+                updateSimulation();
+            });
+            document.getElementById('faultSeverity').addEventListener('input', function() {
+                faultSeverity = parseInt(this.value);
+                document.getElementById('severityValue').textContent = faultSeverity + '%';
+                updateSimulation();
+            });
+            
+            const defectButtons = document.getElementById('defectButtons');
+            defectButtons.innerHTML = '';
+            defectTypes.forEach(defect => {
+                const button = document.createElement('button');
+                button.className = `defect-btn ${defect.id === currentDefectType ? 'active' : ''}`;
+                button.textContent = defect.name;
+                button.addEventListener('click', () => {
+                    currentDefectType = defect.id;
+                    document.querySelectorAll('.defect-btn').forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    updateSimulation();
+                });
+                defectButtons.appendChild(button);
+            });
+        }
+
+        // 加载页面
+        function loadPage(index) {
+            if (index < 0 || index >= pages.length) return;
+            currentPage = index;
+            const page = pages[index];
+            
+            document.getElementById('pageTitle').textContent = page.title;
+            document.getElementById('pageSubtitle').textContent = page.subtitle;
+            document.getElementById('pageContent').innerHTML = page.content;
+            
+            document.getElementById('prevBtn').disabled = index === 0;
+            document.getElementById('nextBtn').disabled = index === pages.length - 1;
+            document.getElementById('pageIndicator').textContent = `${index + 1} / ${pages.length}`;
+            
+            document.querySelectorAll('.nav-item').forEach((item, i) => {
+                item.classList.toggle('active', i === index);
+            });
+            
+            initPageCharts(index);
+            updateSimulation();
+        }
+
+        // 切换页面
+        function changePage(delta) {
+            const newPage = currentPage + delta;
+            if (newPage >= 0 && newPage < pages.length) loadPage(newPage);
+        }
+
+        // 初始化图表
+        function initCharts() {
+            charts = {};
+        }
+
+        // 初始化页面图表
+        function initPageCharts(pageIndex) {
+            if (charts[pageIndex]) {
+                Object.values(charts[pageIndex]).forEach(chart => {
+                    if (chart.destroy) chart.destroy();
+                });
+            }
+            charts[pageIndex] = {};
+            
+            switch(pageIndex) {
+                case 1: createImpedanceSpectrumChart(); break;
+                case 2: createImpedancePhaseChart(); break;
+                case 4: createImpulseStepChart(); break;
+                case 5: createMoistureDistributionChart(); break;
+            }
+        }
+
+        // 创建电缆阻抗频谱图
+        function createImpedanceSpectrumChart() {
+            const ctx = document.getElementById('impedanceSpectrumChart')?.getContext('2d');
+            if (!ctx) return;
+            
+            const frequencies = Array.from({length: 100}, (_, i) => 0.05 + i * 0.145);
+            const normalImpedance = frequencies.map(f => 50 + 5 * Math.sin(f * 2) + Math.random() * 1.5);
+            const defectImpedance = frequencies.map(f => {
+                const base = 50 + 5 * Math.sin(f * 2) + Math.random() * 1.5;
+                if (f > 0.7 && f < 1.2) {
+                    switch(currentDefectType) {
+                        case 'open': return base + 20 * (faultSeverity/100) * Math.exp(-Math.pow((f-0.95)/0.2, 2));
+                        case 'short': return base - 15 * (faultSeverity/100) * Math.exp(-Math.pow((f-0.95)/0.2, 2));
+                        case 'moisture': return base + 12 * (faultSeverity/100) * (1 + 0.5 * Math.sin(f * 8));
+                        default: return base + 10 * (faultSeverity/100) * Math.exp(-Math.pow((f-0.95)/0.3, 2));
+                    }
+                }
+                return base;
+            });
+            
+            charts[1].impedanceSpectrumChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: frequencies.map(f => f.toFixed(2)),
+                    datasets: [
+                        {
+                            label: '正常电缆',
+                            data: normalImpedance,
+                            borderColor: '#2c3e50',
+                            backgroundColor: 'rgba(44, 62, 80, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.3
+                        },
+                        {
+                            label: '缺陷电缆',
+                            data: defectImpedance,
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: '频率 (GHz)' } },
+                        y: { title: { display: true, text: '阻抗幅值 (Ω)' }, min: 40, max: 80 }
+                    },
+                    plugins: { legend: { position: 'top' }, tooltip: { mode: 'index', intersect: false } }
+                }
+            });
+        }
+
+        // 创建阻抗角曲线
+        function createImpedancePhaseChart() {
+            const ctx = document.getElementById('impedancePhaseChart')?.getContext('2d');
+            if (!ctx) return;
+            
+            const frequencies = Array.from({length: 80}, (_, i) => 0.1 + i * 0.175);
+            const normalPhase = frequencies.map(f => 10 * Math.sin(f * 3) + Math.random() * 2);
+            const defectPhase = frequencies.map(f => {
+                const base = 10 * Math.sin(f * 3) + Math.random() * 2;
+                if (f > 0.6 && f < 1.2) {
+                    switch(currentDefectType) {
+                        case 'open': return base + 25 * (faultSeverity/100) * Math.exp(-Math.pow((f-0.9)/0.25, 2));
+                        case 'short': return base - 20 * (faultSeverity/100) * Math.exp(-Math.pow((f-0.9)/0.25, 2));
+                        case 'moisture': return base + 15 * (faultSeverity/100) * (0.5 + 0.5 * Math.sin(f * 10));
+                        default: return base + 8 * (faultSeverity/100) * Math.exp(-Math.pow((f-0.9)/0.3, 2));
+                    }
+                }
+                return base;
+            });
+            
+            charts[2].impedancePhaseChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: frequencies.map(f => f.toFixed(2)),
+                    datasets: [
+                        {
+                            label: '正常电缆',
+                            data: normalPhase,
+                            borderColor: '#2c3e50',
+                            backgroundColor: 'rgba(44, 62, 80, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.3
+                        },
+                        {
+                            label: '缺陷电缆',
+                            data: defectPhase,
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: '频率 (GHz)' } },
+                        y: { title: { display: true, text: '阻抗角 (度)' } }
+                    },
+                    plugins: { legend: { position: 'top' }, tooltip: { mode: 'index', intersect: false } }
+                }
+            });
+        }
+
+        // 创建冲击响应图表
+        function createImpulseStepChart() {
+            const ctx = document.getElementById('impulseStepChart')?.getContext('2d');
+            if (!ctx) return;
+            
+            const positions = Array.from({length: 100}, (_, i) => i * cableLength/100);
+            const defectPos = faultPosition;
+            
+            const impulseResponse = positions.map(pos => {
+                const distance = Math.abs(pos - defectPos);
+                if (distance < cableLength/20) {
+                    switch(currentDefectType) {
+                        case 'open': return 0.8 * (faultSeverity/100);
+                        case 'short': return -0.8 * (faultSeverity/100);
+                        case 'moisture': return 0.3 * (faultSeverity/100) * Math.exp(-distance/(cableLength/50));
+                        default: return 0.5 * (faultSeverity/100) * Math.exp(-distance/(cableLength/50));
+                    }
+                }
+                return 0;
+            });
+            
+            const stepResponse = [];
+            let sum = 0;
+            impulseResponse.forEach(val => {
+                sum += val;
+                stepResponse.push(sum);
+            });
+            
+            charts[4].impulseStepChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: positions,
+                    datasets: [
+                        {
+                            label: '冲击响应',
+                            data: impulseResponse,
+                            borderColor: '#2c3e50',
+                            backgroundColor: 'rgba(44, 62, 80, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1
+                        },
+                        {
+                            label: '阶跃响应',
+                            data: stepResponse,
+                            borderColor: '#27ae60',
+                            backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: '距离 (m)' } },
+                        y: { title: { display: true, text: '响应幅值' } }
+                    },
+                    plugins: { legend: { position: 'top' }, tooltip: { mode: 'index', intersect: false } }
+                }
+            });
+        }
+
+        // 创建体积受潮比分布图
+        function createMoistureDistributionChart() {
+            const ctx = document.getElementById('moistureDistributionChart')?.getContext('2d');
+            if (!ctx) return;
+            
+            const positions = Array.from({length: 100}, (_, i) => i * cableLength/100);
+            const defectPos = faultPosition;
+            const moistureRatio = positions.map(pos => {
+                const distance = Math.abs(pos - defectPos);
+                if (distance < cableLength/5) {
+                    return (faultSeverity/100) * 0.5 * Math.exp(-Math.pow(distance/(cableLength/10), 2));
+                }
+                return 0;
+            });
+            
+            charts[5].moistureDistributionChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: positions,
+                    datasets: [{
+                        label: '体积受潮比',
+                        data: moistureRatio,
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.2)',
+                        borderWidth: 2,
+                        tension: 0.2,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: '电缆位置 (m)' } },
+                        y: { 
+                            title: { display: true, text: '体积受潮比' },
+                            min: 0,
+                            max: 0.5
+                        }
+                    },
+                    plugins: { 
+                        legend: { position: 'top' }, 
+                        tooltip: { mode: 'index', intersect: false }
+                    }
+                }
+            });
+        }
+
+        // 运行仿真
+        function runSimulation() {
+            const btn = document.getElementById('runSimulation');
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '仿真中...';
+            
+            updateSimulation();
+            
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }, 800);
+        }
+
+        // 更新仿真
+        function updateSimulation() {
+            updateCableDiagram();
+            updateParameterDisplay();
+            updateDefectInfo();
+            
+            if (charts[currentPage]) {
+                Object.keys(charts[currentPage]).forEach(chartName => {
+                    if (charts[currentPage][chartName] && charts[currentPage][chartName].destroy) {
+                        charts[currentPage][chartName].destroy();
+                    }
+                });
+                initPageCharts(currentPage);
+            }
+        }
+
+        // 更新电缆图
+        function updateCableDiagram() {
+            const cableVisual = document.querySelector('.cable-visual');
+            if (!cableVisual) return;
+            
+            cableVisual.innerHTML = '<div class="cable-line"></div>';
+            
+            const positionPercent = (faultPosition / cableLength) * 100;
+            if (positionPercent >= 0 && positionPercent <= 100) {
+                const faultElement = document.createElement('div');
+                faultElement.className = `cable-fault ${currentDefectType}`;
+                faultElement.style.left = `${positionPercent}%`;
+                
+                const label = document.createElement('div');
+                label.className = 'fault-label';
+                const defectName = defectTypes.find(d => d.id === currentDefectType)?.name || '缺陷';
+                label.textContent = `${defectName} (${faultPosition}m)`;
+                label.style.left = `${positionPercent}%`;
+                
+                cableVisual.appendChild(faultElement);
+                cableVisual.appendChild(label);
+            }
+        }
+
+        // 更新参数显示
+        function updateParameterDisplay() {
+            document.getElementById('paramLength').textContent = cableLength + ' m';
+            document.getElementById('paramDefectPos').textContent = faultPosition + ' m';
+            document.getElementById('paramDefectSeverity').textContent = faultSeverity + '%';
+            
+            const defectType = defectTypes.find(d => d.id === currentDefectType);
+            document.getElementById('paramDefectType').textContent = defectType ? defectType.name : '未知';
+            
+            const moistureLength = Math.min(200, cableLength * 0.4);
+            const moistureRatio = Math.min(25 + faultSeverity * 0.5, 80);
+            
+            document.getElementById('paramMoistureLength').textContent = moistureLength + ' m';
+            document.getElementById('moistureRatioText').textContent = moistureRatio.toFixed(0) + '%';
+            document.getElementById('moistureRatioBar').style.width = moistureRatio + '%';
+            
+            document.getElementById('paramEpsilonNormal').textContent = '2.3';
+            document.getElementById('paramEpsilonDefect').textContent = (2.3 + faultSeverity * 0.02).toFixed(1);
+            document.getElementById('paramDeltaEpsilon').textContent = (faultSeverity * 0.02).toFixed(1);
+        }
+
+        // 更新缺陷信息
+        function updateDefectInfo() {
+            const defectType = defectTypes.find(d => d.id === currentDefectType);
+            if (defectType) {
+                document.getElementById('currentDefectType').textContent = defectType.name;
+                document.getElementById('defectDescription').textContent = defectType.description;
+            }
+        }
+
+        // 页面加载时初始化
+        window.onload = init;
+    </script>
+</body>
+</html>
